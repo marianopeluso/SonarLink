@@ -1,476 +1,87 @@
-# 🔐 SonarLink v2.0 - Security Policy
+# Security
 
-**SonarLink - Secure audio-based file transfer and encrypted messaging, powered by sound**
+## Supported versions
 
----
+Only the latest release of each program receives security fixes.
 
-## Release Verification
+| Version | Supported |
+|---|---|
+| Desktop 3.4.4 | Yes |
+| Android 0.4.6 | Yes |
+| 2.0 and earlier | No |
 
-All SonarLink v2.0 releases are cryptographically signed with GPG to ensure authenticity and integrity.
+## Report a vulnerability
 
-### How to Verify a Release
+Please do not open a public issue for a security problem. Use the **Security** tab of this repository and choose **Report a vulnerability**. The report is visible only to the author until a fix is ready.
 
-#### Step 1: Import the Public Key (First Time Only)
+Include the version, the operating system or phone model, and the steps to reproduce the problem. Never include real passwords or private content.
 
-```bash
-# Download the public key
-curl -O https://github.com/marianopeluso/sonarlink/raw/main/sonarlink-public-key.asc
+## Review status
 
-# Import it into GPG
-gpg --import sonarlink-public-key.asc
+SonarLink has not had a formal independent security audit. The algorithms are established, but the FSS3 format that combines them is new.
 
-# Verify the key fingerprint
-gpg --fingerprint mariano@peluso.me
-```
+The password engine passes the official test vectors of FSS3. The desktop program and the Android app were tested against each other and against the engine of File Secure Suite 3, with texts, files, international characters, wrong passwords and altered data.
 
-**Expected fingerprint:**
-```
-0FD97EB855F7C5BB1048D424F20494B9FAB53C10
-```
+## Encryption
 
-#### Step 2: Download the Release Files
+SonarLink uses the password mode of the FSS3 format.
 
-```bash
-# Download from GitHub Releases
-VERSION="2.0"
-BASE_URL="https://github.com/marianopeluso/sonarlink/releases/download/v${VERSION}"
+| Purpose | Algorithm |
+|---|---|
+| Key from the password | Argon2id with 64 MiB of memory, 3 passes and 4 lanes |
+| Separate keys and check value | HKDF-SHA-256 |
+| Encryption and integrity | AES-256-GCM |
+| Integrity of a transfer or a hidden content | SHA-256 |
 
-# Download archive and signature
-curl -LO "${BASE_URL}/sonarlink-v${VERSION}.zip"
-curl -LO "${BASE_URL}/sonarlink-v${VERSION}.zip.asc"
-curl -LO "${BASE_URL}/sonarlink-v${VERSION}.zip.sha256"
-```
+Each encryption uses a new random salt and a new random nonce. In the chat, this applies to every message. The complete format is in the [FSS3 specification](https://github.com/marianopeluso/FileSecureSuite/blob/main/FORMAT_SPECIFICATIONS.md). The formats of the sound packets and of the WAV files are in [FORMAT_SPECIFICATIONS.md](FORMAT_SPECIFICATIONS.md).
 
-#### Step 3: Verify the GPG Signature
+SonarLink does not use public key cryptography. AES-256 keeps a wide margin against known quantum attacks.
 
-```bash
-gpg --verify sonarlink-v2.0.zip.asc sonarlink-v2.0.zip
-```
+## What the program protects
 
-**Expected output:**
-```
-gpg: Signature made [DATE]
-gpg:                using RSA key F20494B9FAB53C10
-gpg: Good signature from "Mariano Peluso <mariano@peluso.me>"
-```
+- **Confidentiality.** Encrypted content can be read only with the password.
+- **Integrity.** If the encrypted content is changed or damaged, the program refuses to open it.
+- **File name.** It is encrypted together with the content.
+- **Private keys.** A private key in PEM format without its own password is refused.
 
-✅ **"Good signature"** means the file is authentic and hasn't been tampered with.
+## What the program does not protect
 
-⚠️ If you see `[unknown]` after the name, it's normal - it means you haven't personally verified the key owner's identity. This is acceptable for open-source projects.
+- **Content without a password.** Anyone who hears or records the sound can read it.
+- **A weak or shared password.** Anyone can record an encrypted transmission and try passwords on another computer. Argon2id makes every attempt slow, but the strength of the password decides. The strength shown by the program is only an estimate.
+- **The identity of the sender.** There are no digital signatures. Anyone who knows the password can create valid content.
+- **The order of the messages.** Anyone can record an encrypted chat message and play it again while the same password is in use.
+- **The existence of the transmission.** People nearby can hear it, and its length shows about how much was sent. Content hidden in a WAV escapes a casual listener but not a statistical analysis.
+- **An infected device.** Malware can read what is on the screen or typed on the keyboard, or use the microphone.
+- **Saved and shared content.** Decrypted files and saved conversations are no longer encrypted.
+- **Dangerous files.** SonarLink refuses programs and scripts, but it does not scan for viruses. Open only files you expected.
 
-❌ **If you see "BAD signature"**, DO NOT use the file. The release may have been compromised.
+## Protection on the computer
 
-#### Step 4: Verify the Checksum
+- Folders and files are created with permissions for the current user only. On Windows, an access list allows only the current user and the system.
+- Links are refused and existing files are never overwritten.
+- Everything received or opened has a size limit, and the Argon2id parameters must be within fixed limits.
+- Generated passwords and revealed texts copied with the program are removed from the clipboard after 15 seconds.
+- The password of a chat stays in memory only during the chat.
+- The audit log contains date, operation, type and result. It does not contain contents, file names, paths or passwords.
+- The sound is decoded in memory and is never recorded.
 
-```bash
-# Verify SHA-256
-sha256sum -c sonarlink-v2.0.zip.sha256
+## Protection on the phone
 
-# Or manually compare
-sha256sum sonarlink-v2.0.zip
-cat sonarlink-v2.0.zip.sha256
-```
+- The app has no Internet permission. It asks for the microphone when you start a chat or receive a file, and the sound is never recorded.
+- The app saves texts, files and conversations only when you ask it to, and it never saves passwords. When you share a file, Android receives a temporary copy that is deleted when the app locks or starts again.
+- The app opens only with fingerprint, face or PIN. It locks after 2, 3 or 5 minutes without use, or that long after you leave it. While a file picker or the share menu is open, the delay is at least 3 minutes. The app does not lock for inactivity during a chat, a reception or a transmission, as long as it stays on the screen.
+- Locking clears everything in the app, with one exception. Content protected with a password and received through sound stays in memory for 10 minutes. It is always encrypted and is never written to storage. Content without a password and opened content are cleared at once.
+- Screenshots and screen recording are blocked, and the recent apps screen shows no preview.
+- Copied texts and passwords are removed from the clipboard after 15 seconds, or when the app locks. A keyboard with its own clipboard history may keep a copy, and Android may not run the removal if the app is closed by force. Content copied as FSS3 text is encrypted and is not removed.
+- App data is excluded from cloud backup and from the transfer to a new phone.
 
-**Expected output:**
-```
-sonarlink2.0.zip: OK
-```
+Python, Java and Android do not guarantee that passwords and texts are removed from memory immediately.
 
-### Windows Users
+## Good practice
 
-**Install GPG:**
-1. Download Gpg4win: https://www.gpg4win.org/download.html
-2. Install with default options
-
-**Verify signature:**
-```cmd
-gpg --verify sonarlink2.0.zip.asc sonarlink2.0.zip
-```
-
-**Verify checksum (without GPG):**
-```cmd
-certutil -hashfile sonarlink2.0.zip SHA256
-```
-Compare the output with the hash in `sonarlink2.0.zip.sha256`
-
-### macOS/Linux Users
-
-**Install GPG (if not present):**
-```bash
-# macOS
-brew install gnupg
-
-# Ubuntu/Debian
-sudo apt-get install gnupg
-
-# Fedora/RHEL
-sudo dnf install gnupg
-```
-
-**Verify signature:**
-```bash
-gpg --verify sonarlink2.0.zip.asc sonarlink2.0.zip
-```
-
----
-
-## Signing Key Details
-
-### Public Key Information
-
-| Property | Value |
-|----------|-------|
-| **Email** | mariano@peluso.me |
-| **Key ID** | F20494B9FAB53C10 |
-| **Fingerprint** | 0FD97EB855F7C5BB1048D424F20494B9FAB53C10 |
-| **Key Type** | 4096-bit RSA |
-| **Valid From** | 17 October 2025 |
-| **Usage** | Signing, Encryption, Certifying |
-| **Subkey** | 1D883A3031F0BA94 |
-
-### Where to Find the Key
-
-The public key is available at:
-- In this repository: [`sonarlink-public-key.asc`](./sonarlink-public-key.asc)
-- OpenPGP keyserver: `keys.openpgp.org`
-- GitHub user profile: marianopeluso
-- With every release on GitHub Releases
-
-### Verify Key Ownership
-
-To verify the key belongs to Mariano Peluso:
-
-1. Check multiple sources (above)
-2. Look for key on keyserver with cross-signatures
-3. Verify fingerprint matches in multiple places
-
-If fingerprints differ, DO NOT trust the key.
-
----
-
-## Best Practices for Using SonarLink Securely
-
-### Before Installation
-
-1. ✅ **Verify every release** using GPG signature
-2. ✅ **Check SHA-256 checksum** for additional verification
-3. ✅ **Use official sources only** (GitHub repository)
-
-### During Operation
-
-1. ✅ **Use strong passwords** (16+ characters, mixed case, digits, symbols)
-2. ✅ **Keep audio devices secure** during sensitive transfers
-3. ✅ **Verify recipient identity** before sending encrypted files
-4. ✅ **Use air-gapped systems** for maximum security
-5. ✅ **Operate in private spaces** to prevent eavesdropping
-
-### After Transfer
-
-1. ✅ **Check audit log** for operation records
-2. ✅ **Delete plaintext files** after encryption
-3. ✅ **Verify file integrity** if possible
-4. ✅ **Archive encrypted files** separately from keys
-
-### Regular Maintenance
-
-1. ✅ **Update regularly** to get security patches
-2. ✅ **Monitor releases** for security advisories
-3. ✅ **Review audit logs** periodically
-4. ✅ **Rotate keys** annually for long-term storage
-
----
-
-## Reporting Security Vulnerabilities
-
-We take security seriously. If you discover a security vulnerability:
-
-### Responsible Disclosure Process
-
-**DO:**
-- ✅ Email **mariano@peluso.me** privately
-- ✅ Provide detailed steps to reproduce
-- ✅ Include proof-of-concept code if applicable
-- ✅ Allow 90 days for fix before public disclosure
-- ✅ Sign emails with your GPG key if possible
-
-**DO NOT:**
-- ❌ Open a public GitHub issue
-- ❌ Post on social media or forums
-- ❌ Disclose publicly before we've patched
-- ❌ Exploit the vulnerability maliciously
-- ❌ Access systems/data you don't own
-
-### Response Timeline
-
-| Timeline | Action |
-|----------|--------|
-| **Day 1** | Initial acknowledgment (within 24 hours) |
-| **Day 7** | Status update and severity assessment |
-| **Day 30** | Fix targeted completion date (depends on severity) |
-| **Day 90** | Public disclosure (if not patched, we disclose together) |
-
-### Severity Levels
-
-- **Critical**: Remote code execution, key exposure, encryption bypass
-- **High**: Authentication bypass, privilege escalation
-- **Medium**: Information disclosure, denial of service
-- **Low**: Documentation issues, minor usability problems
-
----
-
-## Supported Versions
-
-| Version | Status | Security Updates | EOL |
-|---------|--------|------------------|-----|
-| 2.0.x | ✅ Active | Yes | TBD (min 2 years) |
-| 1.0.x | ⚠️ Legacy | Limited | Immediate (upgrade to v2.0) |
-| < 1.0 | ❌ Unsupported | No | N/A |
-
-**Upgrade path v1.0 → v2.0:**
-- v1.0 and v2.0 are NOT compatible (see README.md)
-- Decrypt all v1.0 files before upgrading
-- Install v2.0 with updated cryptographic standards
-
----
-
-## Cryptographic Specifications (v2.0)
-
-### AES-256-GCM Encryption
-
-**Used for:** Chat messages and file encryption with passwords
-
-| Parameter | Value |
-|-----------|-------|
-| **Cipher Mode** | GCM (Galois/Counter Mode) |
-| **Key Size** | 256 bits |
-| **IV Size** | 12 bytes (random) |
-| **Authentication Tag** | 16 bytes (prevents tampering) |
-| **Key Derivation** | PBKDF2-SHA256 |
-| **Iterations** | 600,000 (~100ms per derivation) |
-| **Salt** | 16 bytes (random) |
-| **Format** | FSS1 (File Secure Suite v1) |
-
-**Why GCM?** Provides authenticated encryption in a single operation. Unlike v1.0's CFB + HMAC, GCM automatically detects tampering and corruption.
-
-### RSA-4096 Encryption
-
-**Used for:** File encryption with maximum security, asymmetric key encryption
-
-| Parameter | Value |
-|-----------|-------|
-| **Key Size** | 4096 bits |
-| **Padding** | OAEP with MGF1-SHA256 |
-| **Hash Algorithm** | SHA-256 |
-| **Hybrid Mode** | RSA encrypts AES key, AES encrypts file |
-| **Generation Time** | 5-10 seconds (one-time) |
-| **Format** | FSS1 (File Secure Suite v1) |
-
-**Why 4096-bit?** Provides 128-bit symmetric equivalent security level. Future-resistant against emerging cryptanalytic techniques.
-
-### SHA-256 Hash Verification
-
-**Used for:** File integrity verification in FSS1 format
-
-| Parameter | Value |
-|-----------|-------|
-| **Algorithm** | SHA-256 (NIST FIPS 180-4) |
-| **Output** | 32 bytes (256 bits) |
-| **Purpose** | Detect corruption and tampering |
-| **When Used** | File transfer with encryption |
-
-### Random Number Generation
-
-- **Source**: `os.urandom()` (cryptographically secure)
-- **Platform**: `/dev/urandom` on Linux/macOS, CNG on Windows
-- **Purpose**: IV, salt, token generation
-- **Non-blocking**: Suitable for all use cases
-
-### FSS1 Format (File Secure Suite v1)
-
-**Structure:**
-```
-Magic: "FSS1" (4 bytes)
-Version: 1 (1 byte)
-Encrypted Data (variable)
-IV (12 bytes)
-Authentication Tag (16 bytes)
-SHA-256 Hash (32 bytes)
-Filename Length (2 bytes)
-Filename (variable)
-```
-
-**Benefits:**
-- Format identification (prevents confusion attacks)
-- Version field (allows future format upgrades)
-- Integrity verification (SHA-256 hash)
-- Filename preservation
-- Structured metadata
-
----
-
-## Known Security Considerations
-
-### Audio Transmission
-
-1. **Physical Eavesdropping Risk**
-   - Audio can be intercepted by anyone in audio range
-   - Use encryption for sensitive data
-   - Operate in private spaces for classified information
-
-2. **Encryption Mitigates Risk**
-   - Unencrypted audio: Plaintext message visible to eavesdroppers
-   - AES-256-GCM encrypted: Audio is unreadable without password
-   - RSA-4096 encrypted: Requires private key to decrypt
-
-3. **Environmental Factors**
-   - Transmission range: ~3 meters maximum
-   - Requires quiet environment (< 40 dB background noise)
-   - Subject to acoustic propagation and reflection
-
-### Dependency Vulnerabilities
-
-SonarLink depends on libraries that may have vulnerabilities. Mitigation:
-
-```bash
-# Keep dependencies updated
-pip install --upgrade -r requirements.txt
-
-# Check for known vulnerabilities
-pip install safety
-safety check
-```
-
-**Critical Dependencies:**
-- `cryptography` - Encryption (actively maintained by PyCA)
-- `pyaudio` - Audio I/O
-- `ggwave-wheels` - Audio modulation (from ggwave project)
-- `numpy` - Numerical computing
-
-Monitor for:
-- CVE announcements from NIST
-- GitHub security advisories
-- Dependency alerts
-
-### Export Compliance
-
-This software uses strong cryptography (AES-256, RSA-4096). Some countries restrict export, import, or use of encryption software.
-
-**Your responsibility:** Check local laws before using/distributing SonarLink.
-
----
-
-## Security Incident Response
-
-### If You Suspect a Breach
-
-1. **Stop using the system** immediately
-2. **Gather evidence**:
-   - Audit log from `audiologs/sonarlink_audit.log`
-   - Any error messages
-   - System logs
-3. **Report privately** to mariano@peluso.me with:
-   - Description of suspicious activity
-   - Timeline of events
-   - Audit log snippets
-   - Your contact information
-
-### If You Lose Your Password
-
-If you encrypt files with a password and forget it:
-- **AES-256-GCM**: No recovery without password (by design)
-- **RSA-4096**: Recovery possible if private key is backed up
-
-**Prevention:**
-- Store passwords in password manager (with master password backup)
-- Back up RSA private keys in secure location
-- Use passphrases you can remember
-
----
-
-## Compliance
-
-### Open Source License
-
-SonarLink is released under the MIT License. See [LICENSE](./LICENSE) for full text.
-
-### Standards Compliance
-
-- **NIST FIPS**: Uses FIPS 140-2 validated algorithms (via cryptography library)
-- **AES**: FIPS 197 (Advanced Encryption Standard)
-- **SHA-256**: FIPS 180-4 (Secure Hash Standard)
-- **RSA**: PKCS #1 v2.2 (RSA Cryptography Standard)
-
-### Security Reviews
-
-SonarLink has been:
-- ✅ Reviewed for code quality
-- ✅ Tested on multiple platforms
-- ✅ Verified for cryptographic correctness
-- ⏳ Awaiting community security audit
-
-Researchers interested in security audit: please contact us!
-
----
-
-## Additional Resources
-
-### Documentation
-- [README.md](README.md) - Overview and quick start
-- [QUICKSTART.md](QUICKSTART.md) - 5-minute guide
-- [INSTALL.md](INSTALL.md) - Installation for all platforms
-- [CHANGELOG.md](CHANGELOG.md) - What's new in v2.0
-
-### Cryptography References
-- [NIST Special Publications](https://csrc.nist.gov/)
-- [Python Cryptography Library Docs](https://cryptography.io/)
-- [RFC 3394 - AES Key Wrap](https://tools.ietf.org/html/rfc3394)
-- [RFC 3610 - AES-CCM](https://tools.ietf.org/html/rfc3610)
-
-### GPG/PGP Resources
-- [GNU Privacy Guard Manual](https://www.gnupg.org/documentation/)
-- [OpenPGP RFC 4880](https://tools.ietf.org/html/rfc4880)
-- [Keybase](https://keybase.io/) - Key verification service
-
-### Security Best Practices
-- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
-- [SANS Institute Top 25](https://www.sans.org/top25-software-errors/)
-- [CWE/SANS Top 25](https://cwe.mitre.org/top25/)
-
----
-
-## Updates & Announcements
-
-Security updates and announcements are posted on:
-
-1. **GitHub Releases** - New versions and security patches
-2. **Repository Security Advisories** - Vulnerability disclosures
-3. **Commit Messages** - Look for `[SECURITY]` prefix
-
-**Recommended:** Watch this repository on GitHub for notifications.
-
----
-
-## Version History
-
-| Version | Release Date | Security Status |
-|---------|--------------|-----------------|
-| v2.0 | December 2025 | ✅ Current (AES-256-GCM, RSA-4096) |
-| v1.0 | October 2025 | ⚠️ Legacy (AES-256-CFB, RSA-2048) |
-
-**v1.0 users:** Upgrade to v2.0 for significantly stronger cryptography and bug fixes.
-
----
-
-## Contact
-
-**Security Issues:** mariano@peluso.me  
-**General Questions:** Open an issue on GitHub  
-**Donations (Lightning):** See Credits section in application
-
----
-
-**Last Updated:** December 2025  
-**SonarLink Version:** v2.0  
-**Policy Version:** 2.0  
-
-*This security policy is subject to change. Check GitHub for latest version.*
+1. Use a generated password or passphrase, or a long one that you do not use elsewhere.
+2. Share the password in person or through a separate secure channel, never over sound.
+3. Use a different password for each conversation that matters.
+4. Send WAV files with hidden content as documents.
+5. Delete the files in `received` when you no longer need them.
+6. Install only files that you have verified. See [README.md](README.md#verify-the-download).

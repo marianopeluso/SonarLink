@@ -1,6 +1,7 @@
+# SonarLink 3.4.4 desktop, Python from 3.10 to 3.13
+PySide6
+cryptography>=44
+numpy
+# Sound. The version is fixed because the Android app is checked against it
 ggwave-wheels==0.4.2.5
-numpy==2.3.5
-cryptography==46.0.3
-colorama==0.4.6
-qrcode==8.2
-PyAudio==0.2.14
+PyAudio
